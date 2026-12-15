@@ -1,31 +1,32 @@
 # PaySplit API
 
-FastAPI serves the assessment API on Render with Supabase Auth, the existing PostgreSQL schema `paysplit`, Dojah sandbox KYC and Flutterwave Test Mode. [Hosted readiness](https://paysplit-backend-txwr.onrender.com/api/v1/ready) · [OpenAPI](https://paysplit-backend-txwr.onrender.com/docs)
+The FastAPI backend verifies Supabase sessions, handles provider callbacks, and records salary credits and splits in PostgreSQL.
 
 ## Run locally
 
+Use Python 3.12. Run these commands from `backend/`.
+
 ```sh
-python3 -m venv .venv
-.venv/bin/python -m pip install -r requirements.txt -r requirements-dev.txt
-cp .env.example .env
+python3.12 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+cp -n .env.example .env
+```
+
+Set `DATABASE_URL` for your development database. Set `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, and `FRONTEND_ORIGINS` so the API can accept sign-ins from your frontend. Put the confirmed admin’s Supabase user UUID in `ADMIN_USER_IDS`. The deployment guide lists the Flutterwave Test Mode and Dojah sandbox settings. [Deployment guide](../STANDALONE_DEPLOYMENT_GUIDE.md)
+
+```sh
 .venv/bin/alembic upgrade head
 .venv/bin/uvicorn app.main:app --reload --port 8000
 ```
 
-Populate the ignored `.env` before migrating. Set the local PostgreSQL `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, and `FRONTEND_ORIGINS`. Add the exact approved Vite or production origin. Put authorized Supabase user IDs in `ADMIN_USER_IDS`.
+Open [local API docs](http://127.0.0.1:8000/docs) or check [database readiness](http://127.0.0.1:8000/api/v1/ready).
 
-Set `SALARY_PAYMENT_PROVIDER=flutterwave`, `FLUTTERWAVE_MODE=test`, the Flutterwave test secret and sandbox BVN, and `FLUTTERWAVE_RETURN_ORIGIN` to the frontend origin. Shared collection is the default in Test Mode. Set the configured Dojah sandbox app ID, public key, widget ID and webhook secret on the backend. Register the signed Dojah callback at `/api/v1/webhooks/dojah`.
+## Tests
 
-Admin checkout confirms the payment on return from Flutterwave using authenticated server-side provider verification. If Flutterwave webhook delivery is configured, use the signed endpoint `/api/v1/webhooks/flutterwave` and its existing matching secret hash. The checkout return works independently. Keep Flutterwave, Dojah and SMTP secrets on the backend. In-app notifications work independently of SMTP.
-
-## Regression tests
-
-Point these commands at an existing disposable PostgreSQL database named with the `paysplit_assessment` prefix. Use the same value for both commands. Do not use the hosted assessment database for pytest.
+Use an existing disposable PostgreSQL database with a name starting with `paysplit_assessment`. Set `PAYSPLIT_TEST_DB` to its connection URL in your shell.
 
 ```sh
-PAYSPLIT_DISPOSABLE_URL=postgresql+psycopg://paysplit:your_local_password@127.0.0.1:5432/paysplit_assessment_test
-DATABASE_URL="$PAYSPLIT_DISPOSABLE_URL" .venv/bin/alembic upgrade head
-TEST_DATABASE_URL="$PAYSPLIT_DISPOSABLE_URL" .venv/bin/python -m pytest -q
+.venv/bin/python -m pip install -r requirements-dev.txt
+APP_ENV=development DEMO_MODE=false DATABASE_URL="$PAYSPLIT_TEST_DB" .venv/bin/alembic upgrade head
+env -u DATABASE_URL -u APP_ENV -u DEMO_MODE TEST_DATABASE_URL="$PAYSPLIT_TEST_DB" .venv/bin/python -m pytest -q
 ```
-
-Set `DATABASE_URL` only on the migration command. The suite configures separate regular and assessment settings in several tests. See the [assessment checklist](../ASSESSMENT_AUDIT.md) for current evidence.
